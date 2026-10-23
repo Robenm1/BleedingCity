@@ -48,6 +48,7 @@ GameObject:
   - component: {fileID: 6538601850727195419}
   - component: {fileID: 8440924064644437780}
   - component: {fileID: 3862180431503610800}
+  - component: {fileID: -2495653136808888171}
   - component: {fileID: 724868006631060123}
   - component: {fileID: 1095243450846978903}
   - component: {fileID: 5575580848035458983}
@@ -190,6 +191,33 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
+--- !u!114 &-2495653136808888171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 486357500185902644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 926a2eb405907584c9bbe5d0010e051d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CRTDashGhost2D
+  playerSprite: {fileID: 0}
+  playerRigidbody: {fileID: 0}
+  dashSpeedThreshold: 11
+  minimumSpeedIncrease: 3
+  dashDetectionHoldTime: 0.12
+  spawnInterval: 0.025
+  ghostLifetime: 0.12
+  cyanDelay: 0.015
+  backDistance: 0.06
+  ghostScale: 1.002
+  redGhostColor: {r: 0.9339623, g: 0.020754717, b: 0, a: 1}
+  cyanGhostColor: {r: 0, g: 0.5882123, b: 0.6792453, a: 1}
+  sortingOrderOffset: -6
+  dashDetected: 0
+  currentSpeed: 0.00018055872
 --- !u!114 &724868006631060123
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -226,7 +254,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 193aafd9c5154c8429edd27ea5c3c48e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElementHolder
-  element: {fileID: 11400000, guid: 53c1dd84d059b754db8564920f833009, type: 2}
+  element: {fileID: 11400000, guid: 06cf85d6ba86e0e4da9393e95474e141, type: 2}
   applyOnStart: 1
   removeOnDisable: 1
   showDebug: 1
@@ -1515,6 +1543,22 @@ PrefabInstance:
     - target: {fileID: 6128874351913961231, guid: 7299c39c64348994b862859ab9e5157e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6855871498283343713, guid: 7299c39c64348994b862859ab9e5157e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 14.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6855871498283343713, guid: 7299c39c64348994b862859ab9e5157e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 8764377085214691868, guid: 7299c39c64348994b862859ab9e5157e, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 14
+      objectReference: {fileID: 0}
+    - target: {fileID: 8764377085214691868, guid: 7299c39c64348994b862859ab9e5157e, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 5.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

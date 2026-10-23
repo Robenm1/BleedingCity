@@ -48,6 +48,7 @@ GameObject:
   - component: {fileID: 6538601850727195419}
   - component: {fileID: 8440924064644437780}
   - component: {fileID: 3862180431503610800}
+  - component: {fileID: -769976592027098368}
   - component: {fileID: 7378862176267119326}
   - component: {fileID: 2960644882789890532}
   - component: {fileID: 1545714411647290351}
@@ -190,6 +191,33 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
+--- !u!114 &-769976592027098368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 486357500185902644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 926a2eb405907584c9bbe5d0010e051d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CRTDashGhost2D
+  playerSprite: {fileID: 7909194886507170537}
+  playerRigidbody: {fileID: 3862180431503610800}
+  dashSpeedThreshold: 11
+  minimumSpeedIncrease: 3
+  dashDetectionHoldTime: 0.12
+  spawnInterval: 0.025
+  ghostLifetime: 0.12
+  cyanDelay: 0.015
+  backDistance: 0.06
+  ghostScale: 1.002
+  redGhostColor: {r: 0.55, g: 0.03, b: 0.02, a: 0.11}
+  cyanGhostColor: {r: 0.02, g: 0.35, b: 0.4, a: 0.1}
+  sortingOrderOffset: -1
+  dashDetected: 0
+  currentSpeed: 0
 --- !u!114 &7378862176267119326
 MonoBehaviour:
   m_ObjectHideFlags: 0
