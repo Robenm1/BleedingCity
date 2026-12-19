@@ -13,10 +13,24 @@ MonoBehaviour:
   m_Name: RockElement
   m_EditorClassIdentifier: Assembly-CSharp::RockElementSO
   elementName: Rock
-  elementColor: {r: 0.5188679, g: 0.32129627, b: 0, a: 1}
+  elementColor: {r: 0.8018868, g: 0.49685538, b: 0, a: 1}
   targetMaxHealthDamagePercent: 0.05
   minimumMaxHealthDamage: 0
   hitsRequiredToStun: 3
-  stunDuration: 1
+  stunDuration: 3
   resetHitsAfterStun: 1
+  enableSeismicEruption: 1
+  eruptionPrefab: {fileID: 6722535640207329704, guid: 329e0e547829a54428629fb80496ba33, type: 3}
+  eruptionCooldown: 12
+  explosionRadius: 2.5
+  explosionEnemyLayers:
+    serializedVersion: 2
+    m_Bits: 8
+  explosionBaseMaxHealthPercent: 0.02
+  explosionPercentPerDefense: 0.0005
+  defenseStatName: playerPhysicalDefense
+  minimumExplosionDamage: 0
+  maximumExplosionHealthPercent: 0.25
+  explosionAddsRockHit: 1
+  explosionCanTriggerStun: 1
   showDebug: 0

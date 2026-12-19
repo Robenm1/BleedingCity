@@ -203,8 +203,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 926a2eb405907584c9bbe5d0010e051d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CRTDashGhost2D
-  playerSprite: {fileID: 7909194886507170537}
-  playerRigidbody: {fileID: 3862180431503610800}
+  playerSprite: {fileID: 0}
+  playerRigidbody: {fileID: 0}
   dashSpeedThreshold: 11
   minimumSpeedIncrease: 3
   dashDetectionHoldTime: 0.12
@@ -213,11 +213,11 @@ MonoBehaviour:
   cyanDelay: 0.015
   backDistance: 0.06
   ghostScale: 1.002
-  redGhostColor: {r: 0.55, g: 0.03, b: 0.02, a: 0.11}
-  cyanGhostColor: {r: 0.02, g: 0.35, b: 0.4, a: 0.1}
-  sortingOrderOffset: -1
+  redGhostColor: {r: 0.9339623, g: 0.020754717, b: 0, a: 1}
+  cyanGhostColor: {r: 0, g: 0.5882123, b: 0.6792453, a: 1}
+  sortingOrderOffset: -6
   dashDetected: 0
-  currentSpeed: 0
+  currentSpeed: 0.00018055872
 --- !u!114 &7378862176267119326
 MonoBehaviour:
   m_ObjectHideFlags: 0

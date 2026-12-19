@@ -1,3 +1,4 @@
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,23 +9,33 @@ public class RockElementStatus : MonoBehaviour
     [Header("Runtime")]
     [SerializeField] private int hitCount;
     [SerializeField] private bool isStunned;
+    [SerializeField] private float nextEruptionTime;
 
     private Rigidbody2D _rb;
     private Coroutine _stunRoutine;
 
     private readonly List<MonoBehaviour> _disabledBehaviours = new();
 
+    public int HitCount => hitCount;
+    public bool IsStunned => isStunned;
+
+    public float EruptionCooldownRemaining =>
+        Mathf.Max(0f, nextEruptionTime - Time.time);
+
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
     }
 
-    public void RegisterRockHit(
-        int hitsRequiredToStun,
-        float stunDuration,
-        bool resetHitsAfterStun,
-        bool showDebug
-    )
+    // Returns true whenever the hit threshold is reached,
+    // even if the eruption itself is on cooldown.
+    public bool RegisterRockHit(
+    int hitsRequiredToStun,
+    float stunDuration,
+    bool resetHitsAfterStun,
+    bool showDebug,
+    bool applyStun = true
+)
     {
         hitsRequiredToStun = Mathf.Max(1, hitsRequiredToStun);
         stunDuration = Mathf.Max(0.01f, stunDuration);
@@ -32,23 +43,47 @@ public class RockElementStatus : MonoBehaviour
         hitCount++;
 
         if (showDebug)
-            Debug.Log($"[RockElementStatus] {name} Rock hits: {hitCount}/{hitsRequiredToStun}");
+        {
+            Debug.Log(
+                $"[RockElementStatus] {name} Rock hits: " +
+                $"{hitCount}/{hitsRequiredToStun}"
+            );
+        }
 
         if (hitCount < hitsRequiredToStun)
-            return;
+            return false;
 
         ApplyStun(stunDuration, showDebug);
 
         if (resetHitsAfterStun)
             hitCount = 0;
+
+        return true;
+    }
+
+    // Cooldown belongs to this enemy, not the player.
+    public bool TryStartEruptionCooldown(float cooldown)
+    {
+        if (Time.time < nextEruptionTime)
+            return false;
+
+        nextEruptionTime = Time.time + Mathf.Max(0f, cooldown);
+        return true;
     }
 
     private void ApplyStun(float duration, bool showDebug)
     {
         if (_stunRoutine != null)
+        {
             StopCoroutine(_stunRoutine);
+            _stunRoutine = null;
+        }
 
-        _stunRoutine = StartCoroutine(StunRoutine(duration, showDebug));
+        // Important when a second stun happens during an existing stun:
+        // do not clear the list of scripts that need restoring.
+        _stunRoutine = StartCoroutine(
+            StunRoutine(duration, showDebug)
+        );
     }
 
     private IEnumerator StunRoutine(float duration, bool showDebug)
@@ -56,7 +91,12 @@ public class RockElementStatus : MonoBehaviour
         isStunned = true;
 
         if (showDebug)
-            Debug.Log($"[RockElementStatus] {name} STUN START for {duration:F1}s.");
+        {
+            Debug.Log(
+                $"[RockElementStatus] {name} STUN START " +
+                $"for {duration:F1}s."
+            );
+        }
 
         StopRigidbody();
         DisableEnemyControlScripts();
@@ -70,9 +110,8 @@ public class RockElementStatus : MonoBehaviour
             yield return null;
         }
 
-        EnableEnemyControlScripts();
-
         StopRigidbody();
+        EnableEnemyControlScripts();
 
         isStunned = false;
         _stunRoutine = null;
@@ -95,24 +134,19 @@ public class RockElementStatus : MonoBehaviour
 
     private void DisableEnemyControlScripts()
     {
-        _disabledBehaviours.Clear();
-
         MonoBehaviour[] behaviours = GetComponents<MonoBehaviour>();
 
-        for (int i = 0; i < behaviours.Length; i++)
+        foreach (MonoBehaviour behaviour in behaviours)
         {
-            MonoBehaviour behaviour = behaviours[i];
-
-            if (behaviour == null)
+            if (behaviour == null ||
+                behaviour == this ||
+                !behaviour.enabled ||
+                !ShouldDisableForStun(behaviour))
+            {
                 continue;
+            }
 
-            if (behaviour == this)
-                continue;
-
-            if (!behaviour.enabled)
-                continue;
-
-            if (!ShouldDisableForStun(behaviour))
+            if (_disabledBehaviours.Contains(behaviour))
                 continue;
 
             behaviour.enabled = false;
@@ -122,10 +156,8 @@ public class RockElementStatus : MonoBehaviour
 
     private void EnableEnemyControlScripts()
     {
-        for (int i = 0; i < _disabledBehaviours.Count; i++)
+        foreach (MonoBehaviour behaviour in _disabledBehaviours)
         {
-            MonoBehaviour behaviour = _disabledBehaviours[i];
-
             if (behaviour != null)
                 behaviour.enabled = true;
         }
@@ -135,16 +167,15 @@ public class RockElementStatus : MonoBehaviour
 
     private bool ShouldDisableForStun(MonoBehaviour behaviour)
     {
-        string scriptName = behaviour.GetType().Name.ToLowerInvariant();
+        string scriptName =
+            behaviour.GetType().Name.ToLowerInvariant();
 
-        // Never disable important health/status systems.
         if (scriptName.Contains("health")) return false;
         if (scriptName.Contains("status")) return false;
         if (scriptName.Contains("element")) return false;
         if (scriptName.Contains("mark")) return false;
         if (scriptName.Contains("damagepopup")) return false;
 
-        // Disable common enemy movement / AI / attack scripts.
         if (scriptName.Contains("movement")) return true;
         if (scriptName.Contains("move")) return true;
         if (scriptName.Contains("ai")) return true;
@@ -156,5 +187,17 @@ public class RockElementStatus : MonoBehaviour
         if (scriptName.Contains("enemy")) return true;
 
         return false;
+    }
+
+    private void OnDisable()
+    {
+        if (_stunRoutine != null)
+        {
+            StopCoroutine(_stunRoutine);
+            _stunRoutine = null;
+        }
+
+        EnableEnemyControlScripts();
+        isStunned = false;
     }
 }

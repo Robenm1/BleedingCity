@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FireElement
   m_EditorClassIdentifier: Assembly-CSharp::FireElementSO
   elementName: Fire
-  elementColor: {r: 1, g: 0.3667643, b: 0, a: 1}
+  elementColor: {r: 1, g: 0.29922482, b: 0, a: 1}
   maxMissingHealthBonus: 0.4
   scaleWithMissingHealth: 1
   missingHealthStartThreshold: 0
