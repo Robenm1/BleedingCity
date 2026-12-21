@@ -155,18 +155,18 @@ Light:
   serializedVersion: 11
   m_Type: 1
   m_Color: {r: 0.65882355, g: 0.76862746, b: 0.9098039, a: 1}
-  m_Intensity: 0.6
+  m_Intensity: 0.7
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize: 10
   m_Shadows:
-    m_Type: 1
+    m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
     m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_NormalBias: 0.2
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1
@@ -197,7 +197,7 @@ Light:
   m_Lightmapping: 4
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
-  m_BounceIntensity: 1
+  m_BounceIntensity: 0.1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
   m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
@@ -238,6 +238,58 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &5557072666133242313
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 196089622607291744}
+  - component: {fileID: 3711779358465717753}
+  m_Layer: 0
+  m_Name: Window_MoonlightMarker
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &196089622607291744
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5557072666133242313}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -11.51, y: 2.5, z: 3.1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8326599468410152289}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3711779358465717753
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5557072666133242313}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90762e9f10190474b9e7e85dd3875e8c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoonlightWindow3D
+  width: 2.54
+  height: 2.12
+  planeOffset: 0
+  centerOffset: {x: 0, y: 0}
+  openingRotation: {x: 0, y: 90, z: 0}
+  edgeInset: 0.0959
+  allowMoonlight: 1
+  alwaysDrawGizmo: 1
 --- !u!1 &5953559301755645703
 GameObject:
   m_ObjectHideFlags: 0
@@ -279,6 +331,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8326599468410152289}
+  - component: {fileID: 3103394048870802252}
+  - component: {fileID: 1294644895959260953}
   m_Layer: 0
   m_Name: MoonSystem
   m_TagString: Untagged
@@ -301,5 +355,67 @@ Transform:
   m_Children:
   - {fileID: 4747734758458905323}
   - {fileID: 8808891966807352259}
+  - {fileID: 196089622607291744}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3103394048870802252
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9124355953937342174}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcbb40678b5a1594eb5f22048cf20830, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoonSystem3D
+  moonOrbitPivot: {fileID: 4747734758458905323}
+  moonVisual: {fileID: 8486070211759257404}
+  moonlight: {fileID: 6120755010018233911}
+  enableOrbit: 1
+  orbitSpeed: 0.5
+  orbitAxis: {x: 1, y: 0, z: 0}
+  lightTarget: {fileID: 0}
+  moonlightColor: {r: 0.66, g: 0.77, b: 0.91, a: 1}
+  moonlightIntensity: 2
+  overrideShadowSettings: 1
+  shadowType: 2
+  shadowBias: 0.05
+  shadowNormalBias: 0.2
+  shadowNearPlane: 0.2
+  disableLightBelowHorizon: 1
+  minimumMoonHeight: 0
+--- !u!114 &1294644895959260953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9124355953937342174}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ca0bfd4b81fed34288510b78329b548, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoonlightBeamSystem3D
+  moonlight: {fileID: 6120755010018233911}
+  beamMaterial: {fileID: 2100000, guid: fc48e25374e13614d8366e87bffeacd9, type: 2}
+  occluderLayers:
+    serializedVersion: 2
+    m_Bits: 1152
+  floorLayers:
+    serializedVersion: 2
+    m_Bits: 128
+  wallThickness: 8.57
+  maxProjectionDistance: 100
+  lightSourceDistance: 50
+  surfaceOffset: 0.005
+  gridResolution: 32
+  updateInterval: 0.05
+  ignoreWindowHierarchy: 0
+  followLightState: 1
+  minimumFacing: 0.05
+  forceBeamVisible: 1
+  showDebugRays: 0
+  logWhyHidden: 1
+  ignoredColliders: []
