@@ -386,6 +386,11 @@ MonoBehaviour:
   shadowNearPlane: 0.2
   disableLightBelowHorizon: 1
   minimumMoonHeight: 0
+  satellite: {fileID: 0}
+  eclipseViewer: {fileID: 0}
+  satellitePeriod: 360
+  satelliteDistance: 17
+  firstEclipseSeconds: 65
 --- !u!114 &1294644895959260953
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -419,3 +424,7 @@ MonoBehaviour:
   showDebugRays: 0
   logWhyHidden: 1
   ignoredColliders: []
+  bounceStrength: 0.38
+  crimsonStrength: 5
+  windowWallMesh: {fileID: -2432090755550338912, guid: d08c728a92368164ba77480abd8d68cc, type: 3}
+  windowTemplate: {fileID: 3711779358465717753}

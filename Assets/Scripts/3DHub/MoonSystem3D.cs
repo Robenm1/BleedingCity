@@ -49,6 +49,21 @@ public class MoonSystem3D : MonoBehaviour
     [SerializeField, Range(-1f, 1f)]
     private float minimumMoonHeight = 0f;
 
+    [Header("Optional red moon")]
+    [SerializeField] private Transform satellite;
+    [SerializeField] private Transform eclipseViewer;
+    [SerializeField, Min(1f)] private float satellitePeriod = 360f;
+    [SerializeField, Min(1f)] private float satelliteDistance = 17f;
+    [SerializeField] private float firstEclipseSeconds = 65f;
+    public Transform CrimsonMoon => satellite;
+    public float Eclipse { get; private set; }
+    public Vector3 CrimsonDirection => (lightTarget ? lightTarget.position : transform.position) - satellite.position;
+
+    private float satelliteTime;
+    private Renderer primaryRenderer;
+    private Renderer satelliteRenderer;
+    private MaterialPropertyBlock moonProperties;
+
     private void Awake()
     {
         if (moonlight != null)
@@ -91,10 +106,46 @@ public class MoonSystem3D : MonoBehaviour
 
     private void LateUpdate()
     {
-        UpdateMoonlight();
+        Eclipse = UpdateSatellite();
+        UpdateMoonlight(Eclipse);
     }
 
-    private void UpdateMoonlight()
+    // Keep the orbit edge-on to the detective, even when moving at the window.
+    private float UpdateSatellite()
+    {
+        if (!satellite || !eclipseViewer || !moonVisual || !satellite.gameObject.activeInHierarchy)
+            return 0f;
+
+        Vector3 sight = moonVisual.position - eclipseViewer.position;
+        float distance = sight.magnitude;
+        if (distance < .001f) return 0f;
+        Vector3 axis = sight / distance;
+        Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
+        if (enableOrbit) satelliteTime += Time.deltaTime;
+        float phase = (satelliteTime - firstEclipseSeconds) * (2f * Mathf.PI / Mathf.Max(1f, satellitePeriod));
+        float front = Mathf.Cos(phase);
+        satellite.position = moonVisual.position + satelliteDistance * (side * Mathf.Sin(phase) - axis * front);
+
+        if (!primaryRenderer) primaryRenderer = moonVisual.GetComponent<Renderer>();
+        if (!satelliteRenderer) satelliteRenderer = satellite.GetComponent<Renderer>();
+        if (satelliteRenderer) satelliteRenderer.sortingOrder = front > 0f ? 1 : -1;
+        Vector3 redSight = satellite.position - eclipseViewer.position;
+        float separation = Vector3.Angle(sight, redSight) * Mathf.Deg2Rad;
+        float white = Mathf.Asin(Mathf.Clamp01(.5f * moonVisual.lossyScale.x / distance));
+        float red = Mathf.Asin(Mathf.Clamp01(.5f * satellite.lossyScale.x / Mathf.Max(.001f, redSight.magnitude)));
+        float cover = front > 0f ? Mathf.InverseLerp(white + red, Mathf.Max(0f, red - white), separation) : 0f;
+        cover = Mathf.SmoothStep(0f, 1f, cover);
+        if (primaryRenderer)
+        {
+            if (moonProperties == null) moonProperties = new MaterialPropertyBlock();
+            primaryRenderer.GetPropertyBlock(moonProperties);
+            moonProperties.SetFloat("_Eclipse", cover);
+            primaryRenderer.SetPropertyBlock(moonProperties);
+        }
+        return cover;
+    }
+
+    private void UpdateMoonlight(float eclipse)
     {
         if (moonVisual == null || moonlight == null)
             return;
@@ -117,7 +168,7 @@ public class MoonSystem3D : MonoBehaviour
             Quaternion.LookRotation(lightDirection, Vector3.up);
 
         moonlight.color = moonlightColor;
-        moonlight.intensity = moonlightIntensity;
+        moonlight.intensity = moonlightIntensity * (1f - .95f * eclipse);
 
         if (disableLightBelowHorizon)
         {
