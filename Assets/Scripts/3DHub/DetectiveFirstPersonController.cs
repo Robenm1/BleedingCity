@@ -9,9 +9,9 @@ public class DetectiveFirstPersonController : MonoBehaviour
     [SerializeField] private Transform playerCamera;
 
     [Header("Walking")]
-    [SerializeField] private float walkSpeed = 3f;
-    [SerializeField] private float acceleration = 10f;
-    [SerializeField] private float deceleration = 14f;
+    [SerializeField] private float walkSpeed = 2.1f;
+    [SerializeField] private float acceleration = 12f;
+    [SerializeField] private float deceleration = 17f;
     [SerializeField] private float gravity = -20f;
 
     [Header("Mouse Look")]
@@ -23,9 +23,9 @@ public class DetectiveFirstPersonController : MonoBehaviour
 
     [Header("Head Bob")]
     [SerializeField] private bool enableHeadBob = true;
-    [SerializeField] private float bobFrequency = 1.7f;
-    [SerializeField] private float bobAmplitude = 0.025f;
-    [SerializeField] private float bobSmoothSpeed = 8f;
+    [SerializeField] private float bobFrequency = 2.05f;
+    [SerializeField] private float bobAmplitude = 0.029f;
+    [SerializeField] private float bobSmoothSpeed = 16f;
 
     [Header("Flashlight")]
     [SerializeField] private Light flashlight;
@@ -167,22 +167,17 @@ public class DetectiveFirstPersonController : MonoBehaviour
 
         input = Vector2.ClampMagnitude(input, 1f);
 
-        Vector3 desiredDirection =
-            transform.right * input.x +
-            transform.forward * input.y;
+        // Shorter steps sideways and backwards, including diagonals.
+        input.x *= .84f;
+        if (input.y < 0f) input.y *= .72f;
+        Vector3 desiredVelocity = transform.TransformDirection(
+            new Vector3(input.x, 0f, input.y)) * walkSpeed;
 
-        Vector3 desiredVelocity =
-            desiredDirection * walkSpeed;
-
-        float speedChange = input.sqrMagnitude > 0.01f
-            ? acceleration
-            : deceleration;
-
-        horizontalVelocity = Vector3.MoveTowards(
-            horizontalVelocity,
-            desiredVelocity,
-            speedChange * Time.deltaTime
-        );
+        bool braking = Vector3.Dot(horizontalVelocity, desiredVelocity)
+                       < horizontalVelocity.sqrMagnitude;
+        float rate = braking ? deceleration : acceleration;
+        horizontalVelocity = Vector3.MoveTowards(horizontalVelocity,
+            desiredVelocity, rate * Time.deltaTime);
 
         if (controller.isGrounded &&
             verticalVelocity < 0f)
@@ -214,32 +209,21 @@ public class DetectiveFirstPersonController : MonoBehaviour
 
         actualHorizontalVelocity.y = 0f;
 
-        float speed =
-            actualHorizontalVelocity.magnitude;
-
-        if (enableHeadBob &&
-            controller.isGrounded &&
-            speed > 0.15f)
+        float speed = actualHorizontalVelocity.magnitude;
+        if (enableHeadBob && controller.isGrounded && speed > .08f)
         {
-            bobTimer +=
-                Time.deltaTime *
-                bobFrequency *
-                (speed / Mathf.Max(0.01f, walkSpeed)) *
-                Mathf.PI * 2f;
-
-            targetPosition.y +=
-                Mathf.Sin(bobTimer) *
-                bobAmplitude;
-
-            targetPosition.x +=
-                Mathf.Cos(bobTimer * 0.5f) *
-                bobAmplitude * 0.5f;
-        }
-        else
-        {
-            bobTimer = 0f;
+            // Use distance actually covered, so pushing against a wall produces no steps.
+            float pace = Mathf.Clamp01(speed / Mathf.Max(.01f, walkSpeed));
+            bobTimer = Mathf.Repeat(bobTimer + Time.deltaTime * pace *
+                bobFrequency * Mathf.PI * 2f, Mathf.PI * 4f);
+            float weight = bobAmplitude * Mathf.SmoothStep(0f, 1f, pace);
+            float stride = bobTimer * .5f;
+            targetPosition.y += weight * (.9f * Mathf.Sin(bobTimer)
+                - .1f * Mathf.Cos(2f * bobTimer));
+            targetPosition.x += weight * .46f * Mathf.Sin(stride);
         }
 
+        // Settle to neutral without restarting on the same foot every time.
         playerCamera.localPosition = Vector3.Lerp(
             playerCamera.localPosition,
             targetPosition,
@@ -305,6 +289,7 @@ public class DetectiveFirstPersonController : MonoBehaviour
 
     private void UnlockCursor()
     {
+        horizontalVelocity = Vector3.zero;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         smoothedMouseDelta = Vector2.zero;

@@ -7,7 +7,7 @@ public sealed class HubWindowAmbience : MonoBehaviour
 {
     [SerializeField] private Mesh windowWallMesh;
     [SerializeField, Range(0,1)] private float roomVolume = .22f;
-    [SerializeField, Range(0,1)] private float windowVolume = .78f;
+    [SerializeField, Range(0,1)] private float windowVolume = .29f;
     private readonly List<MeshRenderer> windows = new List<MeshRenderer>();
     private float rescan;
     private AudioSource source;
@@ -95,16 +95,16 @@ public sealed class HubWindowAmbience : MonoBehaviour
     }
 
     private float mix, gain, bass, sub, air, airLow, side, sideLow;
-    private float howlLow, howlBand, muffled, roomLow, envelope;
+    private float howlLow, howlBand, muffled, roomLow, envelope, softAir, softSide, draftLevel;
     private float weather, breeze, flutter, weatherGoal, breezeGoal, flutterGoal;
     private int weatherTicks, breezeTicks, flutterTicks;
 
     private void FillAudio(float[] data)
     {
-        float goal = target, quiet = room, loud = outside * .62f;
+        float goal = target, quiet = room, loud = outside;
         for (int i=0; i<data.Length; i+=2)
         {
-            mix += (goal-mix) * (goal>mix ? .000066f : .000075f);
+            mix += (goal-mix) * (goal>mix ? .000036f : .000058f);
             gain += (quiet+(loud-quiet)*mix-gain)*.00011f;
 
             // Irregular long gusts with shorter eddies riding over them.
@@ -148,10 +148,15 @@ public sealed class HubWindowAmbience : MonoBehaviour
             float level = Math.Abs(roomLow);
             envelope += (level-envelope)*(level>envelope ? .0017f : .00013f);
             float compressed = .93f*roomLow/(1f+18f*envelope);
-            // Keep the indoor bed intact. Blend in a softer, less resonant draft.
-            float draft = (.54f + .38f*gust)*(.51f*(bass-sub)+.065f*(air-airLow)+.045f*howlBand);
-            float center = compressed + mix*(draft-compressed);
-            float width = .048f*mix*gust*(side-sideLow);
+            // Keep the indoor bed, with a low, broad draft at the glass.
+            softAir += .067f * (air - airLow - softAir);
+            softSide += .055f * (side - sideLow - softSide);
+            float draft = (.56f + .30f * gust) * (.46f * (bass - sub) + .038f * softAir);
+            float magnitude = Math.Abs(draft);
+            draftLevel += (magnitude - draftLevel) * (magnitude > draftLevel ? .0017f : .00013f);
+            float close = draft / (1f + 12f * draftLevel);
+            float center = compressed + mix * .72f * (close - compressed);
+            float width = .016f * mix * gust * softSide;
             data[i] = gain*(center+width);
             data[i+1] = gain*(center-width);
         }
