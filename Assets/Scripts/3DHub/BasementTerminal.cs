@@ -17,14 +17,33 @@ public sealed class BasementTerminal : MonoBehaviour
     EventSystem selectionInput;
     FlashlightCursor overlay;
     AudioListener selectionAudio;
-    Vector3 originalPosition;
-    int originalMask;
     Scene menu;
     bool downstairs, seated, prompt;
+
+    CassetteLibrary library;
+    CharacterSelectUIManager deck;
+    bool ready;
+
+    void ApplyCassette(CharacterData choice)
+    {
+        ready=false;
+        if(!deck)return;
+        foreach(var button in deck.characterButtons)
+            if(button)button.gameObject.SetActive(false);
+        if(choice){
+            deck.ApplyHubCharacter(choice);
+            deck.flowRef.OnSelectCharacter(choice);
+            ready=deck.currentSelection==choice;
+        }
+        standby.SetActive(!ready);
+        display.enabled=ready;
+    }
 
     public void BeginPreview(Camera detective)
     {
         eyes = detective;
+        library=FindFirstObjectByType<CassetteLibrary>();
+        library.Changed+=ApplyCassette;
         // The hub has no interactive UI. Leave just one listener and input system active.
         var events = EventSystem.current;
         if (events) events.gameObject.SetActive(false);
@@ -41,18 +60,20 @@ public sealed class BasementTerminal : MonoBehaviour
         menu = scene;
         foreach (var root in scene.GetRootGameObjects())
         {
+            foreach(var button in root.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                if(button.name=="BackButton")back=button;
+            if(!deck)deck=root.GetComponentInChildren<CharacterSelectUIManager>(true);
             if (root.TryGetComponent<Camera>(out var cam)) feed = cam;
             if (root.TryGetComponent<EventSystem>(out var es)) selectionInput = es;
             var cursor = root.GetComponentInChildren<FlashlightCursor>(true);
             if (cursor) overlay = cursor;
         }
+        if(back)back.onClick.AddListener(Back);
         if (selectionInput) selectionInput.enabled = false;
         if (overlay) overlay.gameObject.SetActive(false);
         selectionAudio = feed.GetComponent<AudioListener>();
         if (selectionAudio) selectionAudio.enabled = false;
         eyes.GetComponent<AudioListener>().enabled = true;
-        originalPosition = feed.transform.position;
-        originalMask = feed.cullingMask;
         // Isolate the screen-space camera canvas from the physical hub.
         feed.transform.position += Vector3.right * 2000;
         feed.cullingMask = 1 << LayerMask.NameToLayer("UI");
@@ -60,8 +81,7 @@ public sealed class BasementTerminal : MonoBehaviour
         feed.targetTexture = picture;
         screen = display.material;
         screen.SetTexture("_BaseMap",picture);
-        standby.SetActive(false);
-        display.enabled = true;
+        ApplyCassette(library.Choice);
     }
 
     public void Arrive()
@@ -72,67 +92,132 @@ public sealed class BasementTerminal : MonoBehaviour
 
     void Update()
     {
+        if(fullscreen && Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            Back();
         if (!downstairs || seated || !feed) return;
         Vector3 delta = display.transform.position - eyes.transform.position;
         prompt = Cursor.lockState == CursorLockMode.Locked && delta.sqrMagnitude < 3.24f &&
                  Vector3.Dot(eyes.transform.forward,delta.normalized) > .73f &&
                  Vector3.Dot(display.transform.forward,delta)>0;
-        if (prompt && Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
+        if (ready && prompt && Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
             StartCoroutine(Sit());
     }
 
     void OnGUI()
     {
-        if (prompt) WardLift.Keycap(eyes,display.transform.position);
+        if(!prompt)return;
+        if(ready) WardLift.Keycap(eyes,display.transform.position);
+        else GUI.Box(new Rect(Screen.width*.5f-170,Screen.height*.7f,340,36),
+            "Select a character at the cassette shelf first");
+    }
+
+    bool fullscreen;
+    UnityEngine.UI.Button back;
+    readonly System.Collections.Generic.List<Behaviour> paused = new();
+
+    void PauseHubDisplay()
+    {
+        foreach(var root in gameObject.scene.GetRootGameObjects())
+        {
+            foreach(var cam in root.GetComponentsInChildren<Camera>())
+                if(cam.enabled) paused.Add(cam);
+            foreach(var canvas in root.GetComponentsInChildren<Canvas>())
+                if(canvas.enabled && canvas.renderMode==RenderMode.ScreenSpaceOverlay) paused.Add(canvas);
+        }
+        foreach(var component in paused) component.enabled=false;
+    }
+
+    void Back()
+    {
+        if(!fullscreen)return;
+        fullscreen=false;
+        if(selectionInput){
+            selectionInput.SetSelectedGameObject(null);
+            selectionInput.enabled=false;
+        }
+        if(overlay)overlay.gameObject.SetActive(false);
+        if(selectionAudio)selectionAudio.enabled=false;
+        eyes.GetComponent<AudioListener>().enabled=true;
+        Cursor.lockState=CursorLockMode.Locked;
+        Cursor.visible=false;
+        SceneManager.SetActiveScene(gameObject.scene);
+        feed.targetTexture=picture;
+        feed.ResetAspect();
+        foreach(var component in paused) if(component) component.enabled=true;
+        paused.Clear();
     }
 
     IEnumerator Sit()
     {
-        seated = true;
-        prompt = false;
-        var detective = eyes.GetComponentInParent<DetectiveFirstPersonController>();
-        detective.enabled = false;
-        detective.GetComponent<CharacterController>().enabled = false;
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-        var head = eyes.transform;
-        var from = head.position;
-        var look = head.rotation;
-        Vector3 focus = display.transform.position;
-        Vector3 seatedEye = seat.position + Vector3.up*1.14f;
-        Vector3 close = focus - display.transform.forward*.38f;
-        eyes.nearClipPlane = .03f;
-        float fov = eyes.fieldOfView;
-        float endFov = 2*Mathf.Atan(display.transform.lossyScale.y/.76f)*Mathf.Rad2Deg;
-        for (float t=0;t<1;t+=Time.deltaTime/1.95f)
+        if(seated)yield break;
+        seated=true;
+        prompt=false;
+        var detective=eyes.GetComponentInParent<DetectiveFirstPersonController>();
+        var capsule=detective.GetComponent<CharacterController>();
+        detective.enabled=false;
+        capsule.enabled=false;
+        Cursor.lockState=CursorLockMode.Locked;
+        Cursor.visible=false;
+        var body=detective.transform;
+        var head=eyes.transform;
+        var standing=body.position;
+        var yaw=body.rotation;
+        var from=head.position;
+        var look=head.rotation;
+        var focus=display.transform.position;
+        var seatedEye=seat.position+Vector3.up*1.14f;
+        var close=focus-display.transform.forward*.38f;
+        float near=eyes.nearClipPlane;
+        eyes.nearClipPlane=.03f;
+        float fov=eyes.fieldOfView;
+        float endFov=2*Mathf.Atan(display.transform.lossyScale.y/.76f)*Mathf.Rad2Deg;
+
+        // Sample the same path in both directions, including both endpoints.
+        void Pose(float t)
         {
-            float sit = Mathf.SmoothStep(0,1,t/.6f);
-            float zoom = Mathf.SmoothStep(0,1,(t-.6f)/.4f);
-            Vector3 eye = Vector3.Lerp(Vector3.Lerp(from,seatedEye,sit),close,zoom);
-            detective.transform.position = Vector3.Lerp(from-Vector3.up*1.6f,seat.position,sit);
-            detective.transform.rotation = seat.rotation;
+            float sit=Mathf.SmoothStep(0,1,t/.6f);
+            float zoom=Mathf.SmoothStep(0,1,(t-.6f)/.4f);
+            Vector3 eye=Vector3.Lerp(Vector3.Lerp(from,seatedEye,sit),close,zoom);
+            body.SetPositionAndRotation(Vector3.Lerp(standing,seat.position,sit),
+                Quaternion.Slerp(yaw,seat.rotation,sit));
             head.SetPositionAndRotation(eye,Quaternion.Slerp(look,Quaternion.LookRotation(focus-eye),sit));
-            eyes.fieldOfView = Mathf.Lerp(fov,endFov,zoom);
+            eyes.fieldOfView=Mathf.Lerp(fov,endFov,zoom);
+        }
+        const float duration=1.95f;
+        for(float t=0;t<1;t+=Time.unscaledDeltaTime/duration){
+            Pose(t);
             yield return null;
         }
+        Pose(1);
+        PauseHubDisplay();
         SceneManager.SetActiveScene(menu);
-        feed.targetTexture = null;
-        feed.transform.position = originalPosition;
-        feed.cullingMask = originalMask;
-        if (overlay) overlay.gameObject.SetActive(true);
-        if (selectionInput) selectionInput.enabled = true;
-        eyes.GetComponent<AudioListener>().enabled = false;
-        if (selectionAudio) selectionAudio.enabled = true;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-        var hub = gameObject.scene;
-        SceneManager.UnloadSceneAsync(hub);
-        foreach (var root in hub.GetRootGameObjects()) root.SetActive(false);
+        feed.targetTexture=null;
+        feed.ResetAspect();
+        if(overlay)overlay.gameObject.SetActive(true);
+        if(selectionInput)selectionInput.enabled=true;
+        eyes.GetComponent<AudioListener>().enabled=false;
+        if(selectionAudio)selectionAudio.enabled=true;
+        Cursor.lockState=CursorLockMode.None;
+        Cursor.visible=true;
+        fullscreen=true;
+        while(fullscreen)yield return null;
+
+        for(float t=1;t>0;t-=Time.unscaledDeltaTime/duration){
+            Pose(t);
+            yield return null;
+        }
+        Pose(0);
+        eyes.nearClipPlane=near;
+        capsule.enabled=true;
+        detective.enabled=true;
+        seated=false;
     }
 
     void OnDestroy()
     {
         SceneManager.sceneLoaded -= Connect;
+        if(back)back.onClick.RemoveListener(Back);
+        if(library)library.Changed-=ApplyCassette;
         if (picture) { picture.Release(); Destroy(picture); }
         if (screen) Destroy(screen);
     }

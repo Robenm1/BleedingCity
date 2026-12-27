@@ -104,6 +104,15 @@ public class CharacterSelectUIManager : MonoBehaviour, IDeckSelectionSource
     }
 
     // ======================= Character select (from CharacterButton) =======================
+    public void ApplyHubCharacter(CharacterData data)
+    {
+        if (currentSelection == data) return;
+        ClearDeckCompletely();
+        _lockedCharacter = null;
+        UnlockAllCharacters();
+        SelectCharacter(data);
+    }
+
     public void SelectCharacter(CharacterData data)
     {
         // If locked to another character and user clicked a different one: block and shake
