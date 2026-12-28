@@ -196,6 +196,8 @@ public class DetectiveFirstPersonController : MonoBehaviour
         );
     }
 
+    public float LiftOffset {get;set;}
+
     private void HandleHeadBob()
     {
         if (playerCamera == null)
@@ -223,6 +225,7 @@ public class DetectiveFirstPersonController : MonoBehaviour
             targetPosition.x += weight * .46f * Mathf.Sin(stride);
         }
 
+        targetPosition.y += LiftOffset;
         // Settle to neutral without restarting on the same foot every time.
         playerCamera.localPosition = Vector3.Lerp(
             playerCamera.localPosition,
@@ -260,8 +263,23 @@ public class DetectiveFirstPersonController : MonoBehaviour
         }
     }
 
+    private int archiveCloseFrame = -100;
+
+    public void ResumeFromArchive()
+    {
+        archiveCloseFrame = Time.frameCount;
+        enabled = true;
+        LockCursor();
+    }
+
     private bool HandleCursor()
     {
+        // Unity Editor can release the pointer after processing Escape.
+        if (Time.frameCount - archiveCloseFrame <= 2 && Application.isFocused)
+        {
+            LockCursor();
+            return true;
+        }
         if (Keyboard.current != null &&
             Keyboard.current.escapeKey.wasPressedThisFrame)
         {

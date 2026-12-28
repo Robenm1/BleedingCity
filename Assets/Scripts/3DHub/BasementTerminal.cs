@@ -24,6 +24,39 @@ public sealed class BasementTerminal : MonoBehaviour
     CharacterSelectUIManager deck;
     bool ready;
 
+    Material crt;
+    GameObject idle;
+    void InstallGlass(Canvas canvas)
+    {
+        RectTransform Layer(string label,Transform parent)
+        {
+            var rect=new GameObject(label,typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.gameObject.layer=canvas.gameObject.layer;
+            rect.SetParent(parent,false);
+            rect.anchorMin=Vector2.zero;
+            rect.anchorMax=Vector2.one;
+            rect.offsetMin=rect.offsetMax=Vector2.zero;
+            return rect;
+        }
+        var boot=Layer("Terminal standby",canvas.transform);
+        idle=boot.gameObject;
+        var bg=idle.AddComponent<UnityEngine.UI.Image>();
+        bg.raycastTarget=false;
+        bg.color=new Color(.025f,.14f,.125f);
+        var text=Layer("Insert tape",boot).gameObject.AddComponent<UnityEngine.UI.Text>();
+        text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.raycastTarget=false;
+        text.alignment=TextAnchor.MiddleCenter;
+        text.fontStyle=FontStyle.Bold;
+        text.fontSize=94;
+        text.color=new Color(.47f,1,.75f);
+        text.text="WARD   07\n<size=54>SELECT A CASSETTE   _</size>";
+        var glass=Layer("CRT glass",canvas.transform).gameObject.AddComponent<UnityEngine.UI.RawImage>();
+        glass.raycastTarget=false;
+        crt=new Material(Resources.Load<Shader>("Ward07CRT"));
+        glass.material=crt;
+    }
+
     void ApplyCassette(CharacterData choice)
     {
         ready=false;
@@ -35,8 +68,9 @@ public sealed class BasementTerminal : MonoBehaviour
             deck.flowRef.OnSelectCharacter(choice);
             ready=deck.currentSelection==choice;
         }
-        standby.SetActive(!ready);
-        display.enabled=ready;
+        standby.SetActive(false);
+        idle.SetActive(!ready);
+        display.enabled=true;
     }
 
     public void BeginPreview(Camera detective)
@@ -81,6 +115,8 @@ public sealed class BasementTerminal : MonoBehaviour
         feed.targetTexture = picture;
         screen = display.material;
         screen.SetTexture("_BaseMap",picture);
+        screen.SetColor("_BaseColor",new Color(1.38f,1.54f,1.39f,1f));
+        InstallGlass(back.GetComponentInParent<Canvas>().rootCanvas);
         ApplyCassette(library.Choice);
     }
 
@@ -220,5 +256,6 @@ public sealed class BasementTerminal : MonoBehaviour
         if(library)library.Changed-=ApplyCassette;
         if (picture) { picture.Release(); Destroy(picture); }
         if (screen) Destroy(screen);
+        if(crt)Destroy(crt);
     }
 }

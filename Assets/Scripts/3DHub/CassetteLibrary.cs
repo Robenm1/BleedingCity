@@ -221,7 +221,7 @@ public class CassetteLibrary : MonoBehaviour
         t.sizeDelta=new Vector2(w,h);
         return g.AddComponent<T>();
     }
-    void TextAt(RectTransform p,string value,float x,float y,int size,float w,float h,Color color)
+    Text TextAt(RectTransform p,string value,float x,float y,int size,float w,float h,Color color)
     {
         var text=Print<Text>(p,x,y,w,h);
         text.font=font;
@@ -233,6 +233,7 @@ public class CassetteLibrary : MonoBehaviour
         text.resizeTextForBestFit=true;
         text.resizeTextMinSize=9;
         text.resizeTextMaxSize=size;
+        return text;
     }
     void Icon(RectTransform p,Sprite sprite,float x,float y,float size)
     {
@@ -241,6 +242,81 @@ public class CassetteLibrary : MonoBehaviour
         img.sprite=sprite;
         img.preserveAspect=true;
     }
+    [Header("Pyro / first ability by summon stage")]
+    [SerializeField] string[] summonNames={"Fire Spirit","Fire Eagle","Fire Dog","Fire Golem"};
+    [SerializeField,TextArea(2,4)] string[] stageBriefs={
+        "Rush through enemies at 2.5x speed for 3 seconds.",
+        "Your eagle fires two fireballs per shot for 5 seconds.",
+        "Your dog strikes nearby enemies with five rapid slashes.",
+        "Your golem creates a fiery circle that shields you and burns enemies."
+    };
+    AbilityHUDData.AbilityHUDVariant[] stages;
+    int pyro=-1,stage;
+    Image stageIcon,previous,next;
+    Text stageTitle,stageName,stageDescription;
+
+    Image StageArrow(RectTransform sheet,int direction,Color color)
+    {
+        var arrow=Print<Image>(sheet,direction*129,78,40,40);
+        arrow.color=color;
+        arrow.name=direction<0?"Previous stage":"Next stage";
+        for(int i=-3;i<=3;i++)
+            Print<Image>(arrow.rectTransform,direction*(5-Mathf.Abs(i)*3),i*3,7,3).color=paper;
+        return arrow;
+    }
+
+    void ShowStage(int index)
+    {
+        stage=Mathf.Clamp(index,0,stages.Length-1);
+        var variant=stages[stage];
+        stageIcon.sprite=variant.icon;
+        stageTitle.text=variant.variantName;
+        stageName.text=(stage+1)+" / "+stages.Length+"   "+summonNames[stage].ToUpperInvariant();
+        stageDescription.text=stageBriefs[stage];
+        previous.gameObject.SetActive(stage>0);
+        next.gameObject.SetActive(stage<stages.Length-1);
+    }
+
+    void FirstPower(RectTransform sheet,Tape data,int index)
+    {
+        var hud=data.character && data.character.characterPrefab ?
+            data.character.characterPrefab.GetComponentInChildren<AbilityHUDData>(true) : null;
+        if(!hud || data.character.characterId!="FireDetective" || hud.ability1Variants==null ||
+            hud.ability1Variants.Length!=4 || summonNames.Length<4 || stageBriefs.Length<4){
+            Power(sheet,data.first,76,data.shell);
+            return;
+        }
+        pyro=index;
+        stages=hud.ability1Variants;
+        Print<Image>(sheet,0,115,304,3).color=data.shell;
+        previous=StageArrow(sheet,-1,data.shell);
+        next=StageArrow(sheet,1,data.shell);
+        stageName=TextAt(sheet,"",0,95,16,210,22,data.shell);
+        stageTitle=TextAt(sheet,"",0,66,23,212,34,ink);
+        stageIcon=Print<Image>(sheet,-116,-1,68,68);
+        stageIcon.preserveAspect=true;
+        stageDescription=TextAt(sheet,"",39,-1,18,216,88,ink);
+        ShowStage(0);
+    }
+
+    bool StageInput(Vector2 mouse,bool click,bool left,bool right)
+    {
+        if(pyro<0||focus!=pyro||flip<1||returning)return false;
+        int direction=left?-1:right?1:0;
+        foreach(var arrow in new[]{previous,next}){
+            if(!arrow.gameObject.activeSelf)continue;
+            Vector3 center=viewer.WorldToViewportPoint(arrow.transform.position);
+            float radius=24f*arrow.rectTransform.lossyScale.y*Screen.height/(2*viewer.orthographicSize);
+            bool over=Mathf.Abs(mouse.x-center.x*Screen.width)<=radius &&
+                      Mathf.Abs(mouse.y-center.y*Screen.height)<=radius;
+            arrow.color=over?ink:tapes[pyro].shell;
+            if(over&&click) direction=arrow==previous?-1:1;
+        }
+        if(direction==0)return false;
+        ShowStage(stage+direction);
+        return true;
+    }
+
     void Power(RectTransform p,Ability a,float y,Color accent)
     {
         Print<Image>(p,0,y+35,304,3).color=accent;
@@ -274,7 +350,7 @@ public class CassetteLibrary : MonoBehaviour
         TextAt(side,name,51,215,34,202,54,paper);
         Icon(side,data.elementIcon,-21,165,36);
         TextAt(side,data.element,66,165,22,126,37,paper);
-        Power(side,data.first,76,data.shell);
+        FirstPower(side,data,index);
         Power(side,data.second,-87,data.shell);
         TextAt(side,"WARD  07    /    FIELD  RECORDS",0,-232,14,310,28,ink);
         var hitbox=t.gameObject.AddComponent<BoxCollider>();
@@ -314,6 +390,7 @@ public class CassetteLibrary : MonoBehaviour
             t.localScale=Vector3.one*.38f;
             t.localRotation=Quaternion.identity;
             t.GetComponent<BoxCollider>().enabled=false;
+            t.gameObject.SetActive(true);
         }
     }
 
@@ -359,9 +436,7 @@ public class CassetteLibrary : MonoBehaviour
         Store();
         viewer.gameObject.SetActive(false);
         offset=0;
-        player.enabled=true;
-        Cursor.lockState=CursorLockMode.Locked;
-        Cursor.visible=false;
+        player.ResumeFromArchive();
     }
 
     int selected;
@@ -432,6 +507,7 @@ public class CassetteLibrary : MonoBehaviour
         bool click=mouse.leftButton.wasPressedThisFrame;
         if(click&&ActionRect(false).Contains(point)){Close();return;}
         if(click&&ActionRect(true).Contains(point)){Confirm();return;}
+        if(StageInput(pos,click,kb.leftArrowKey.wasPressedThisFrame,kb.rightArrowKey.wasPressedThisFrame))return;
         if(kb.leftArrowKey.wasPressedThisFrame||(click&&Arrow(-1).Contains(point)))Step(-1);
         else if(kb.rightArrowKey.wasPressedThisFrame||(click&&Arrow(1).Contains(point)))Step(1);
         else if(click)Pick(hover);
