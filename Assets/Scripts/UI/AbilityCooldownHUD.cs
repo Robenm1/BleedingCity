@@ -36,6 +36,7 @@ public class AbilityCooldownHUD : MonoBehaviour
 
     [Tooltip("Optional. If found, Ability 2 HUD uses real Hell Bomb cooldown/trap count.")]
     public PyroAbility2 pyroAbility2;
+    private OwlCloneAbility owlClone;
 
     [Header("Ability 1")]
     public AbilitySlotUI ability1;
@@ -111,7 +112,13 @@ public class AbilityCooldownHUD : MonoBehaviour
         else
             RefreshSlot(ability1);
 
-        if (pyroAbility2 == null)
+        if (owlClone && ability2 != null)
+        {
+            ability2.cooldown = owlClone.CooldownDuration;
+            ability2.cooldownRemaining = owlClone.CooldownRemaining;
+            RefreshSlot(ability2);
+        }
+        else if (pyroAbility2 == null)
             UpdateSlot(ability2);
         else
             RefreshSlot(ability2);
@@ -124,6 +131,8 @@ public class AbilityCooldownHUD : MonoBehaviour
 
         if (playerControls == null)
             playerControls = FindObjectOfType<PlayerControls>();
+
+        owlClone = playerControls ? playerControls.GetComponent<OwlCloneAbility>() : null;
 
         if (abilityHUDData == null && playerControls != null)
             abilityHUDData = playerControls.GetComponent<AbilityHUDData>();
@@ -224,7 +233,7 @@ public class AbilityCooldownHUD : MonoBehaviour
         if (pyroAbility2 != null)
             return;
 
-        TryStartCooldown(ability2);
+        if (!owlClone) TryStartCooldown(ability2);
     }
 
     private void SyncSandRepulseCooldown()

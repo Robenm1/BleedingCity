@@ -23,6 +23,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private bool allowInstantRedash = true;
 
     private Rigidbody2D rb;
+    private CapitalOwlMotor capitalMotor;
     private PlayerStats stats;
     private OwlCloneAbility cloneAbility; // NEW: reference to clone ability
 
@@ -71,6 +72,7 @@ public class PlayerMovement : MonoBehaviour
     {
         pyroAbility = GetComponent<PyroAbility1>();
         rb = GetComponent<Rigidbody2D>();
+        capitalMotor = GetComponent<CapitalOwlMotor>();
         stats = GetComponent<PlayerStats>();
         cloneAbility = GetComponent<OwlCloneAbility>(); // NEW: find clone ability
 
@@ -126,14 +128,16 @@ public class PlayerMovement : MonoBehaviour
         {
             // Fixed dash movement (ignores regular input)
             Vector2 next = rb.position + dashDir * dashSpeed * Time.fixedDeltaTime;
-            rb.MovePosition(next);
+            if (capitalMotor) capitalMotor.Step(dashDir * dashSpeed * Time.fixedDeltaTime);
+            else rb.MovePosition(next);
             return;
         }
 
         // Regular movement
         Vector2 velocity = moveInput * baseMoveSpeed;
         Vector2 target = rb.position + velocity * Time.fixedDeltaTime;
-        rb.MovePosition(target);
+        if (capitalMotor) capitalMotor.Step(velocity * Time.fixedDeltaTime);
+        else rb.MovePosition(target);
     }
 
     /// <summary>

@@ -77,10 +77,25 @@ public class DezzoShark : MonoBehaviour
         if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
+    SandSharkVisual sand;
+    Vector2 Plane(Vector3 p) => sand ? new Vector2(p.x,p.z) : new Vector2(p.x,p.y);
+    void Move(Vector2 step) => transform.position += sand ? new Vector3(step.x,0,step.y) : (Vector3)step;
+    public State CurrentState => state;
+
     private void Start()
     {
+        if (owner && owner.Ground3D)
+        {
+            if (spriteRenderer) spriteRenderer.enabled=false;
+            if (sharkAnimator) sharkAnimator.enabled=false;
+            if (TryGetComponent<StayInCameraBounds2D>(out var clamp)) clamp.enabled=false;
+            if (TryGetComponent<Rigidbody2D>(out var body)) body.simulated=false;
+            if (myCol) myCol.enabled=false;
+            transform.localScale=Vector3.one;
+            sand=gameObject.AddComponent<SandSharkVisual>();
+        }
         if (forceTriggerCollider && myCol != null) myCol.isTrigger = true;
-        if (playerCollider != null && myCol != null)
+        if (!sand && playerCollider != null && myCol != null)
             Physics2D.IgnoreCollision(myCol, playerCollider, true);
         currentAngle = transform.eulerAngles.z;
         // Sprites handle direction via selection + flip — no transform rotation needed.
@@ -104,9 +119,9 @@ public class DezzoShark : MonoBehaviour
             case State.Cooldown: TickCooldown(); break;
         }
 
-        FaceTowardTarget();
-        UpdateAnimation();
+        if (!sand) { FaceTowardTarget(); UpdateAnimation(); }
         HardLeashClamp();
+        if (sand) sand.Swim(state, velocity, target, biteRange, index);
     }
 
     public void AssignTarget(Transform t)
@@ -129,10 +144,10 @@ public class DezzoShark : MonoBehaviour
         if (angle >= 360f) angle -= 360f;
 
         float rad = angle * Mathf.Deg2Rad;
-        Vector2 center = owner.transform.position;
+        Vector2 center = Plane(owner.transform.position);
         Vector2 anchor = center + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * targetR;
 
-        Vector2 toAnchor = (anchor - (Vector2)transform.position);
+        Vector2 toAnchor = (anchor - Plane(transform.position));
         Vector2 desiredVel = toAnchor.sqrMagnitude > 0.0001f
             ? toAnchor.normalized * owner.GetSharkMoveSpeed()
             : Vector2.zero;
@@ -140,14 +155,14 @@ public class DezzoShark : MonoBehaviour
         desiredVel += SeparationVector() + AvoidPlayerVector();
 
         velocity = Vector2.Lerp(velocity, desiredVel, 1f - turnSmooth);
-        transform.position += (Vector3)(velocity * Time.deltaTime);
+        Move(velocity * Time.deltaTime);
     }
 
     private void TickSeek()
     {
         if (target == null) { state = State.Idle; return; }
 
-        Vector2 toTarget = (Vector2)(target.position - transform.position);
+        Vector2 toTarget = Plane(target.position - transform.position);
         float speed = owner != null ? owner.GetSharkMoveSpeed() : 12f;
 
         // Bite-mark frenzy move mul
@@ -160,7 +175,7 @@ public class DezzoShark : MonoBehaviour
         desired += SeparationVector() + AvoidPlayerVector();
 
         velocity = Vector2.Lerp(velocity, desired, 1f - turnSmooth);
-        transform.position += (Vector3)(velocity * Time.deltaTime);
+        Move(velocity * Time.deltaTime);
 
         if (toTarget.magnitude <= biteRange && attackCooldown <= 0f)
             state = State.BiteWindup;
@@ -203,6 +218,7 @@ public class DezzoShark : MonoBehaviour
 
     private void BeginRetreat()
     {
+        if (sand) sand.Snap();
         retreatTimer = retreatDuration;
         state = State.Retreat;
 
@@ -220,8 +236,8 @@ public class DezzoShark : MonoBehaviour
         attackCooldown = cd;
 
         Vector2 away;
-        if (target != null) away = ((Vector2)transform.position - (Vector2)target.position).normalized;
-        else if (owner != null) away = ((Vector2)transform.position - (Vector2)owner.transform.position).normalized;
+        if (target != null) away = (Plane(transform.position) - Plane(target.position)).normalized;
+        else if (owner != null) away = (Plane(transform.position) - Plane(owner.transform.position)).normalized;
         else away = Random.insideUnitCircle.normalized;
 
         Vector2 tangent = new Vector2(-away.y, away.x) * 0.7f;
@@ -234,7 +250,7 @@ public class DezzoShark : MonoBehaviour
     {
         retreatTimer -= Time.deltaTime;
         Vector2 desired = velocity + SeparationVector() + AvoidPlayerVector();
-        transform.position += (Vector3)(desired * Time.deltaTime);
+        Move(desired * Time.deltaTime);
         velocity = Vector2.Lerp(velocity, Vector2.zero, Time.deltaTime * 2f);
         if (retreatTimer <= 0f) state = State.Cooldown;
     }
@@ -252,14 +268,14 @@ public class DezzoShark : MonoBehaviour
         if (owner == null || owner.sharks == null) return Vector2.zero;
 
         Vector2 repel = Vector2.zero;
-        Vector2 myPos = transform.position;
+        Vector2 myPos = Plane(transform.position);
 
         for (int i = 0; i < owner.sharks.Length; i++)
         {
             var other = owner.sharks[i];
             if (other == null || other == this) continue;
 
-            Vector2 oPos = other.transform.position;
+            Vector2 oPos = Plane(other.transform.position);
             Vector2 toMe = myPos - oPos;
             float d = toMe.magnitude;
             if (d < 0.0001f) continue;
@@ -276,7 +292,7 @@ public class DezzoShark : MonoBehaviour
     private Vector2 AvoidPlayerVector()
     {
         if (owner == null) return Vector2.zero;
-        Vector2 toPlayer = (Vector2)(transform.position - owner.transform.position);
+        Vector2 toPlayer = Plane(transform.position - owner.transform.position);
         float d = toPlayer.magnitude;
         if (d < avoidPlayerRadius && d > 0.0001f)
         {
@@ -294,8 +310,8 @@ public class DezzoShark : MonoBehaviour
         float bufferEdge = detectR * (1f + Mathf.Max(0f, leashBuffer));
         float hardMax = detectR;
 
-        Vector2 center = owner.transform.position;
-        Vector2 pos = transform.position;
+        Vector2 center = Plane(owner.transform.position);
+        Vector2 pos = Plane(transform.position);
         Vector2 toMe = pos - center;
         float d = toMe.magnitude;
 
@@ -303,13 +319,14 @@ public class DezzoShark : MonoBehaviour
         {
             float over = Mathf.Clamp01((d - bufferEdge) / (detectR * 0.5f + 0.001f));
             Vector2 pull = (-toMe.normalized) * (leashStrength * over);
-            transform.position += (Vector3)(pull * Time.deltaTime);
+            Move(pull * Time.deltaTime);
         }
 
         if (d > hardMax)
         {
             Vector2 clamped = center + toMe.normalized * hardMax;
-            transform.position = clamped;
+            if (sand) Move(clamped-pos);
+            else transform.position = clamped;
             velocity = Vector2.Lerp(
                 velocity,
                 (center - clamped).normalized * (owner != null ? owner.GetSharkMoveSpeed() : 12f) * 0.25f,
@@ -374,7 +391,7 @@ public class DezzoShark : MonoBehaviour
         // Use target direction when chasing, fall back to velocity while orbiting.
         Vector2 dir;
         if (target != null)
-            dir = (Vector2)(target.position - transform.position);
+            dir = Plane(target.position - transform.position);
         else if (velocity.sqrMagnitude > 0.01f)
             dir = velocity;
         else

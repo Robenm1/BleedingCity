@@ -42,8 +42,11 @@ public class DezzoSharkManager : MonoBehaviour
     private float retargetTimer = 0f;
     private readonly Dictionary<Transform, int> targetReservations = new();
 
+    public bool Ground3D { get; private set; }
+
     private void Awake()
     {
+        Ground3D = GetComponent<CapitalOwlMotor>() != null;
         if (stats == null) stats = GetComponent<PlayerStats>();
 #if UNITY_EDITOR
         if (!Application.isPlaying) return;
@@ -137,6 +140,7 @@ public class DezzoSharkManager : MonoBehaviour
         {
             float angle = (Mathf.PI * 2f) * (i / Mathf.Max(1f, (float)count));
             Vector3 offset = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius;
+            if (Ground3D) offset = new Vector3(offset.x, 0, offset.y);
             var spawned = Instantiate(sharkPrefab, transform.position + offset, Quaternion.identity, this.transform);
             if (spawned == null) continue;
             spawned.gameObject.SetActive(true);
@@ -217,6 +221,17 @@ public class DezzoSharkManager : MonoBehaviour
 
         // Pull any collider in range on enemyLayers,
         // then walk up to the root that actually has EnemyHealth.
+        if (Ground3D)
+        {
+            foreach (var hit in Physics.OverlapSphere(transform.position + Vector3.up, range + 1f, enemyLayers, QueryTriggerInteraction.Collide))
+            {
+                var enemy = hit.GetComponentInParent<EnemyHealth>();
+                if (!enemy || !enemy.isActiveAndEnabled || list.Contains(enemy.transform)) continue;
+                var delta = enemy.transform.position - transform.position;
+                if (delta.x * delta.x + delta.z * delta.z <= range * range) list.Add(enemy.transform);
+            }
+            return list;
+        }
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, range, enemyLayers);
         for (int i = 0; i < hits.Length; i++)
         {

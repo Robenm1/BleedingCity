@@ -165,6 +165,10 @@ public class EnemyHealth : MonoBehaviour
             ? (Vector2)cam.WorldToScreenPoint(worldPos)
             : Camera.main != null ? (Vector2)Camera.main.WorldToScreenPoint(worldPos) : (Vector2)worldPos;
 
+        if (!cam && Camera.main && Camera.main.targetTexture && Camera.main.TryGetComponent<CapitalPixels>(out _)){
+            Vector3 viewport=Camera.main.WorldToViewportPoint(worldPos);
+            screenPoint=new Vector2(viewport.x*Screen.width,viewport.y*Screen.height);
+        }
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPoint, cam, out var localPoint))
         {
             if (smoothFollow && hpUIRoot.gameObject.activeInHierarchy)

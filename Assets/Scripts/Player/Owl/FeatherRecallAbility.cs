@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(PlayerStats))]
@@ -63,6 +63,7 @@ public class FeatherRecallAbility : MonoBehaviour
         var feathers = FeatherRegistry.GetAll(_ownerId);
         if (feathers == null || feathers.Count == 0) return;
 
+        GetComponentInChildren<OwlGameplayVisual>()?.Recall();
         // Recall each feather (iterate backwards to avoid issues if feathers destroy themselves)
         for (int i = feathers.Count - 1; i >= 0; i--)
         {

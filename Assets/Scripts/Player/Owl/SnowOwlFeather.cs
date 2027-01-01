@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
@@ -74,13 +74,87 @@ public class SnowOwlFeather : MonoBehaviour
         _lastPosition = transform.position;
     }
 
+    bool street;
+    Camera streetView;
+    readonly Collider[] targets=new Collider[16];
+    public void OnStreet(Camera view){
+        street=true;streetView=view;
+        flightHeight=transform.position.y;
+        lean=Mathf.Sin(GetInstanceID()*1.74f);
+        var forward=new Vector3(_vel.x,0,_vel.y).normalized;
+        planted=forward*.33f+Vector3.Cross(Vector3.up,forward)*lean*.52f;
+        Aim(forward);
+        _col.enabled=false;
+        if(_rb)_rb.simulated=false;
+    }
+    float flightHeight, landingTime, lean;
+    Vector3 planted;
+    void Aim(Vector3 direction){
+        var right=direction.normalized;
+        var normal=streetView?streetView.transform.forward:Vector3.forward;
+        var up=Vector3.Cross(normal,right);
+        if(up.sqrMagnitude<.001f)up=Vector3.Cross(Vector3.up,right);
+        if(up.sqrMagnitude>.00001f)
+            transform.rotation=Quaternion.LookRotation(Vector3.Cross(right,up),up);
+    }
+    void Settle(){
+        float t=_life-landingTime;
+        Aim(Vector3.down+planted*(1f+.48f*Mathf.Exp(-10*t)*Mathf.Sin(30*t)));
+    }
+    void FlyStreet(){
+        Vector3 p=transform.position;
+        Vector2 step=_vel*Time.deltaTime;
+        if(_isRecalled){
+            if(!_ownerTf){Destroy(gameObject);return;}
+            var d=_ownerTf.position-p;
+            Vector2 back=new Vector2(d.x,d.z);
+            if(back.magnitude<=stickDistance){Destroy(gameObject);return;}
+            step=Vector2.ClampMagnitude(back,baseSpeed*_recallSpeedMul*Time.deltaTime);
+        }
+        Vector3 travel=new Vector3(step.x,0,step.y);
+        var next=p+travel;
+        if(_isRecalled){
+            next.y=Mathf.MoveTowards(p.y,flightHeight,Time.deltaTime*9f);
+            Aim(next-p);
+        }else{
+            float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(maxTravelDistance-2.4f,maxTravelDistance,_distanceTraveled+step.magnitude));
+            if(dive>0){
+                float ground=0;
+                if(Physics.Raycast(new Vector3(next.x,flightHeight+.25f,next.z),Vector3.down,out var hit,4f,1,QueryTriggerInteraction.Ignore))
+                    ground=hit.point.y;
+                next.y=Mathf.Lerp(flightHeight,ground-.035f,dive);
+            }
+            Aim(Vector3.Lerp(travel.normalized,Vector3.down+planted,dive));
+        }
+        transform.position=next;
+        // Keep the original sweep height independent of the visual dive.
+        p.y=next.y=flightHeight;
+        int count=Physics.OverlapCapsuleNonAlloc(p,next,.08f,targets,enemyLayers,QueryTriggerInteraction.Collide);
+        for(int i=0;i<count;i++)DamageOnce(targets[i].GetComponentInParent<EnemyHealth>());
+        if(!_isRecalled){
+            _distanceTraveled+=step.magnitude;
+            if(_distanceTraveled>=maxTravelDistance)StickInGround();
+        }
+    }
+
+    void DamageOnce(EnemyHealth hp){
+        if(!hp||!_ownerStats||_hitEnemies.Contains(hp))return;
+        float damage=_ownerStats.GetDamage()*(_isRecalled?recallDamageMultiplier:1f);
+        if(damage<=0)return;
+        hp.TakeDamage(damage);
+        _hitEnemies.Add(hp);
+    }
     private void Update()
     {
         _life += Time.deltaTime;
         if (_life > maxLifetime) { Destroy(gameObject); return; }
 
         // If stuck in ground, don't move until recalled
-        if (_isStuck && !_isRecalled) return;
+        if (_isStuck && !_isRecalled) {
+            if(street && _life-landingTime<.65f) Settle();
+            return;
+        }
+        if(street){FlyStreet();return;}
 
         if (_isRecalled)
         {
@@ -129,6 +203,7 @@ public class SnowOwlFeather : MonoBehaviour
     {
         _ownerTf = targetOwner;
         _isRecalled = true;
+        if(_isStuck && TryGetComponent<TrailRenderer>(out var trail)){trail.Clear();trail.emitting=true;}
         _isStuck = false; // Unstick when recalled
         _recallSpeedMul = Mathf.Max(0.05f, speedMul);
         if (_col) _col.isTrigger = true;
@@ -141,6 +216,9 @@ public class SnowOwlFeather : MonoBehaviour
     {
         if (_isStuck) return;
         _isStuck = true;
+        if(TryGetComponent<TrailRenderer>(out var trail))trail.emitting=false;
+        landingTime=_life;
+        if(street)Settle();
         _vel = Vector2.zero;
     }
 
@@ -149,23 +227,7 @@ public class SnowOwlFeather : MonoBehaviour
         // Deal damage to enemies
         if (((1 << other.gameObject.layer) & enemyLayers) != 0)
         {
-            var hp = other.GetComponent<EnemyHealth>();
-            if (hp != null && !_hitEnemies.Contains(hp))
-            {
-                // Get damage from owner's stats (supports buffs/upgrades)
-                if (_ownerStats != null)
-                {
-                    float baseDamage = _ownerStats.GetDamage();
-                    // Use recall multiplier if recalled, normal damage otherwise
-                    float damageToApply = _isRecalled ? (baseDamage * recallDamageMultiplier) : baseDamage;
-
-                    if (damageToApply > 0f)
-                    {
-                        hp.TakeDamage(damageToApply);
-                        _hitEnemies.Add(hp);
-                    }
-                }
-            }
+            DamageOnce(other.GetComponent<EnemyHealth>());
             // Don't stick on enemy hit - keep flying
             return;
         }

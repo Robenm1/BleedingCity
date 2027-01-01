@@ -1,0 +1,3 @@
+newmtl StrawGuard
+Kd 1 1 1
+map_Kd StrawGuard.png
