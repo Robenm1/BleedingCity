@@ -7,6 +7,34 @@ public sealed class CapitalPixels : MonoBehaviour {
     RenderTexture buffer;
     RawImage view;
     Material print;
+    Vector4 pulse;
+    float pulseStart,pulseTravel,pulseLife;
+    public void BeginPulse(Vector3 center,float radius,float push,float duration){
+        pulse=new Vector4(center.x,center.y,center.z,radius);
+        pulseStart=Time.time;
+        pulseTravel=Mathf.Max(.01f,push);
+        pulseLife=Mathf.Max(pulseTravel+.05f,duration);
+    }
+    SlowZone storm;
+    public void BeginStorm(SlowZone zone){ storm=zone; }
+    void LateUpdate(){
+        if(!print)return;
+        float age=Time.time-pulseStart;
+        bool active=storm && storm.isActive;
+        bool pushing=age<pulseLife && pulse.w>0;
+        print.SetVector("_Pulse",pushing?pulse:Vector4.zero);
+        print.SetVector("_PulseTime",new Vector4(age,pulseTravel,pulseLife,0));
+        var p=active?storm.transform.position:Vector3.zero;
+        print.SetVector("_Storm",active?new Vector4(p.x,p.y,p.z,storm.radius):Vector4.zero);
+        if(!active&&!pushing)return;
+        var frame=lens.transform;
+        print.SetVector("_StormTime",new Vector4(active?storm.duration-storm.Remaining:0,active?storm.Remaining:0,lens.nearClipPlane,lens.farClipPlane));
+        print.SetVector("_Eye",frame.position);
+        print.SetVector("_CamRight",frame.right*lens.orthographicSize*lens.aspect);
+        print.SetVector("_CamUp",frame.up*lens.orthographicSize);
+        print.SetVector("_Ray",frame.forward);
+        print.SetTexture("_WorldDepth",buffer,UnityEngine.Rendering.RenderTextureSubElement.Depth);
+    }
     void OnEnable(){
         lens=GetComponent<Camera>();
         var shader=Resources.Load<Shader>("CapitalDither");
@@ -59,5 +87,3 @@ public sealed class CapitalPixels : MonoBehaviour {
         if(print)Destroy(print);
     }
 }
-
-

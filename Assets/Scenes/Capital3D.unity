@@ -29674,6 +29674,14 @@ PrefabInstance:
       propertyPath: worldOffset.y
       value: 2.7
       objectReference: {fileID: 0}
+    - target: {fileID: 5952951333903910030, guid: 0292a179077c32c498e2c822c0e2fcdd, type: 3}
+      propertyPath: showElementResistanceDebug
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5952951333903910030, guid: 0292a179077c32c498e2c822c0e2fcdd, type: 3}
+      propertyPath: elementResistances.Array.data[0].element
+      value: 
+      objectReference: {fileID: 0}
     - target: {fileID: 7795642446712037511, guid: 0292a179077c32c498e2c822c0e2fcdd, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 

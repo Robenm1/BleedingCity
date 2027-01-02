@@ -179,7 +179,12 @@ public class DummyHealth : EnemyHealth
             return;
 
         bool hasMarks = MarkDisplay != null && MarkDisplay.ActiveMarkCount > 0;
-        float targetY = _baseCounterTextPos.y + (hasMarks ? markTextYOffset : 0f);
+        float offset=hasMarks ? markTextYOffset : 0f;
+        if(hasMarks && TryGetComponent<EnemyMark>(out var rose) && rose.IsMarkVisible && Camera.main && Camera.main.TryGetComponent<CapitalPixels>(out _)){
+            float size=rose.RoseScreenSize;
+            offset=Mathf.Max(offset,(size+16)/Mathf.Max(.01f,damageCounterText.rectTransform.parent.lossyScale.y));
+        }
+        float targetY = _baseCounterTextPos.y + offset;
 
         RectTransform rt = damageCounterText.rectTransform;
         Vector2 current = rt.anchoredPosition;

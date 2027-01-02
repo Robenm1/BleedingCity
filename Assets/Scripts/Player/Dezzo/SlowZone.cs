@@ -18,12 +18,18 @@ public class SlowZone : MonoBehaviour
     public Color startColor = new Color(1f, 0.5f, 0f, 0.5f);
     public Color endColor = new Color(1f, 0.5f, 0f, 0f);
 
+    public bool Ground3D {get; private set;}
+    public float Remaining => timer;
+    readonly HashSet<EnemyFollow> currentEnemies=new HashSet<EnemyFollow>();
+    readonly List<EnemyFollow> toRemove=new List<EnemyFollow>();
+    Collider[] nearby=new Collider[32];
     private float timer;
     private HashSet<EnemyFollow> affectedEnemies = new HashSet<EnemyFollow>();
     private bool initialized = false;
 
     public void Init(float r, float slowFactor, float dur, LayerMask layers, bool showCircle)
     {
+        Ground3D=owner && owner.GetComponent<CapitalOwlMotor>();
         radius = r;
         slowPercent = slowFactor;
         duration = dur;
@@ -96,28 +102,26 @@ public class SlowZone : MonoBehaviour
 
     private void ApplySlowToEnemies()
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, radius, enemyLayers);
-
-        HashSet<EnemyFollow> currentEnemies = new HashSet<EnemyFollow>();
-
-        foreach (var hit in hits)
-        {
-            if (!hit) continue;
-
-            var enemyFollow = hit.GetComponent<EnemyFollow>();
-            if (enemyFollow)
-            {
-                currentEnemies.Add(enemyFollow);
-
-                if (!affectedEnemies.Contains(enemyFollow))
-                {
-                    enemyFollow.ApplySlow(slowPercent);
-                    affectedEnemies.Add(enemyFollow);
-                }
+        currentEnemies.Clear();
+        if(Ground3D){
+            int count;
+            do {
+                count=Physics.OverlapCapsuleNonAlloc(transform.position-Vector3.up,transform.position+Vector3.up*3,radius,nearby,enemyLayers,QueryTriggerInteraction.Collide);
+                if(count<nearby.Length)break;
+                System.Array.Resize(ref nearby,nearby.Length*2);
+            }while(true);
+            for(int i=0;i<count;i++){
+                var enemy=nearby[i].GetComponentInParent<EnemyFollow>();
+                if(enemy)currentEnemies.Add(enemy);
+            }
+        }else{
+            foreach(var hit in Physics2D.OverlapCircleAll(transform.position,radius,enemyLayers)){
+                if(hit && hit.TryGetComponent<EnemyFollow>(out var follow))currentEnemies.Add(follow);
             }
         }
-
-        List<EnemyFollow> toRemove = new List<EnemyFollow>();
+        foreach(var enemy in currentEnemies)
+            if(affectedEnemies.Add(enemy))enemy.ApplySlow(slowPercent);
+        toRemove.Clear();
         foreach (var enemy in affectedEnemies)
         {
             if (!currentEnemies.Contains(enemy))
@@ -176,6 +180,7 @@ public class SlowZone : MonoBehaviour
 
     private void OnDrawGizmos()
     {
+        if(Ground3D)return;
         Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f);
         Gizmos.DrawSphere(transform.position, radius);
     }

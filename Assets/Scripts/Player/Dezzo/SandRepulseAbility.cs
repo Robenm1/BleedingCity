@@ -95,6 +95,12 @@ public class SandRepulseAbility : MonoBehaviour
         effectiveCooldown = cooldown * Mathf.Max(0.05f, stats.GetCooldownMultiplier());
         cooldownTimer = effectiveCooldown;
 
+        var motor=GetComponent<CapitalOwlMotor>();
+        if(motor){
+            RepulseGround(motor);
+            return;
+        }
+
         Vector2 center = transform.position;
         Collider2D[] hits = Physics2D.OverlapCircleAll(center, radius, enemyLayers);
 
@@ -149,6 +155,30 @@ public class SandRepulseAbility : MonoBehaviour
     // ─────────────────────────────────────────────
     // Cooldown UI helpers
     // ─────────────────────────────────────────────
+
+    private void RepulseGround(CapitalOwlMotor motor)
+    {
+        Vector3 center=transform.position;
+        if(motor.view && motor.view.TryGetComponent<CapitalPixels>(out var pixels))
+            pixels.BeginPulse(center,radius,knockbackDuration,vfxDuration);
+        var hitOnce=new System.Collections.Generic.HashSet<EnemyHealth>();
+        var hits=Physics.OverlapCapsule(center-Vector3.up,center+Vector3.up*3f,
+            radius,enemyLayers,QueryTriggerInteraction.Collide);
+        foreach(var hit in hits){
+            var enemy=hit.GetComponentInParent<EnemyHealth>();
+            if(!enemy || !enemy.isActiveAndEnabled || !hitOnce.Add(enemy))continue;
+            Vector3 direction=enemy.transform.position-center;
+            direction.y=0;
+            if(direction.sqrMagnitude<.0001f)
+                direction=Quaternion.Euler(0,Random.Range(0f,360f),0)*Vector3.forward;
+            if(!enemy.TryGetComponent<KnockbackReceiver>(out var kb))
+                kb=enemy.gameObject.AddComponent<KnockbackReceiver>();
+            kb.ApplyGroundKnockback(direction.normalized,knockbackDistance,knockbackDuration);
+            if(!enemy.TryGetComponent<EnemyMark>(out var mark))
+                mark=enemy.gameObject.AddComponent<EnemyMark>();
+            mark.SetMarkedBy(transform,markDuration);
+        }
+    }
 
     public float GetCooldownRemaining()
     {

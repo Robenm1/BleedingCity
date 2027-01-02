@@ -41,7 +41,8 @@ public class HealingDuneEffect : MonoBehaviour
 
         // Are we inside our own zone?
         float r = Mathf.Max(0f, _myActiveZone.radius);
-        float d = Vector2.Distance(_self.position, _myActiveZone.transform.position);
+        Vector3 delta=_self.position-_myActiveZone.transform.position;
+        float d = _myActiveZone.Ground3D ? new Vector2(delta.x,delta.z).magnitude : ((Vector2)delta).magnitude;
         if (d <= r)
         {
             float dt = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;

@@ -68,7 +68,7 @@ public class DuneTimeAbility : MonoBehaviour
 
     private void OnPerformed(InputAction.CallbackContext ctx) => Activate();
 
-    /// Call from your PlayerControls when Ability2 is pressed if you�re not using InputActionReference.
+    /// Call from your PlayerControls when Ability2 is pressed if you are not using InputActionReference.
     public void Activate()
     {
         if (cdTimer > 0f) return;
@@ -77,7 +77,7 @@ public class DuneTimeAbility : MonoBehaviour
         float cd = baseCooldown * Mathf.Max(0.05f, stats.GetCooldownMultiplier());
         cdTimer = cd;
 
-        if (castVfxPrefab)
+        if (castVfxPrefab && !GetComponent<CapitalOwlMotor>())
         {
             var vfx = Instantiate(castVfxPrefab, transform.position, Quaternion.identity);
             float scaleFactor = vfxBaseRadius > 0f ? radius / vfxBaseRadius : 1f;
@@ -96,6 +96,18 @@ public class DuneTimeAbility : MonoBehaviour
     {
         Vector3 pos = transform.position;
 
+        var motor=GetComponent<CapitalOwlMotor>();
+        if (motor && motor.view)
+        {
+            var field=new GameObject("Dune Time | Eye of the storm");
+            field.transform.position=pos;
+            var zone=field.AddComponent<SlowZone>();
+            zone.owner=transform;
+            zone.Init(radius,enemySlowFactor,duration,enemyLayers,false);
+            var pixels=motor.view.GetComponent<CapitalPixels>();
+            if(pixels) pixels.BeginStorm(zone);
+            return;
+        }
         SlowZone zoneInstance = null;
 
         if (slowZonePrefab != null)

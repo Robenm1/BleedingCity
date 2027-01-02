@@ -19,6 +19,7 @@ public sealed class DezzoMotion:MonoBehaviour{
   sand=GetComponentInParent<SandRepulseAbility>();
   sharks=GetComponentInParent<DezzoSharkManager>();
   movement=GetComponentInParent<PlayerMovement>();
+  if(movement && !GetComponent<DezzoSandStep>())gameObject.AddComponent<DezzoSandStep>();
   heading=transform.localRotation;
  }
  void OnEnable(){last=transform.parent?transform.parent.position:transform.position;}

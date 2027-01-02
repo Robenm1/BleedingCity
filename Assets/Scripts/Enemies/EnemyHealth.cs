@@ -529,7 +529,20 @@ public class EnemyHealth : MonoBehaviour
             return;
 
         Vector3 spawnPos = transform.position + popupOffset;
-        spawnPos.x += URandom.Range(-popupRandomXSpread, popupRandomXSpread);
+        float spread = URandom.Range(-popupRandomXSpread, popupRandomXSpread);
+        Camera view = Camera.main;
+        if (hpUIRoot != null && view != null)
+        {
+            // Use the same anchor as the HP UI, even before its first layout pass.
+            // Leave room for the training dummy's cumulative damage readout.
+            float clearance = this is DummyHealth dummy && dummy.damageCounterText != null ? 1.15f : .65f;
+            spawnPos = transform.position + worldOffset
+                + view.transform.up * clearance + view.transform.right * spread;
+        }
+        else
+        {
+            spawnPos.x += spread;
+        }
 
         GameObject popupObj = Instantiate(damagePopupPrefab, spawnPos, Quaternion.identity);
 

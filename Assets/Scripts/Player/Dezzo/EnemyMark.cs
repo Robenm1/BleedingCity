@@ -183,8 +183,56 @@ public class EnemyMark : MonoBehaviour, IMarkDisplay
         // Position and scale are set by MarkDisplayController each LateUpdate.
     }
 
+    [Header("Capital 3D mark")]
+    [Range(.1f,.5f)] public float roseBarFraction=.26f;
+    public float RoseScreenSize
+    {
+        get
+        {
+            var bar=_hp ? _hp.hpUIRoot : null;
+            float width=bar ? bar.rect.width*Mathf.Abs(bar.lossyScale.x) : 0f;
+            // Keep the outline inside the requested total diameter.
+            return width>0 ? Mathf.Max(1f,Mathf.Round(width*roseBarFraction)-2f) : 14f;
+        }
+    }
+    private UnityEngine.UI.Image rose;
+    private Camera markView;
+    private readonly Vector3[] corners=new Vector3[4];
+
+    private void LateUpdate()
+    {
+        if(!isMarked || !_hp || !_hp.hpUIRoot || !markSprite)return;
+        if(!markView)markView=Camera.main;
+        if(!markView || !markView.TryGetComponent<CapitalPixels>(out _))return;
+        var bar=_hp.hpUIRoot;
+        if(!rose){
+            var canvas=bar.GetComponentInParent<Canvas>(true);
+            if(!canvas || canvas.renderMode!=RenderMode.ScreenSpaceOverlay)return;
+            var go=new GameObject("Dezert Rose",typeof(RectTransform),typeof(UnityEngine.UI.Image),typeof(UnityEngine.UI.Outline));
+            go.transform.SetParent(canvas.transform,false);
+            rose=go.GetComponent<UnityEngine.UI.Image>();
+            rose.sprite=markSprite;rose.raycastTarget=false;rose.preserveAspect=true;
+            var edge=go.GetComponent<UnityEngine.UI.Outline>();
+            edge.effectColor=new Color(.104f,.044f,.022f,1);
+            edge.effectDistance=new Vector2(1,-1);
+        }
+        _sigilRenderer.forceRenderingOff=true;
+        var viewport=markView.WorldToViewportPoint(transform.position+_hp.worldOffset);
+        rose.enabled=viewport.z>0;
+        float size=RoseScreenSize;
+        var pos=new Vector3(viewport.x*Screen.width,viewport.y*Screen.height+9,0);
+        if(bar.gameObject.activeInHierarchy){
+            bar.GetWorldCorners(corners);
+            pos=(corners[1]+corners[2])*.5f;
+        }
+        rose.rectTransform.sizeDelta=Vector2.one*size/rose.canvas.scaleFactor;
+        rose.rectTransform.position=pos+Vector3.up*(size*.5f+1);
+    }
+    private void OnDestroy(){if(rose)Destroy(rose.gameObject);}
+    private void OnDisable(){if(rose)rose.enabled=false;}
     private void HideSigil()
     {
+        if(rose)rose.enabled=false;
         if (_sigilRenderer != null) _sigilRenderer.enabled = false;
     }
 }
